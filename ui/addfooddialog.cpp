@@ -1,6 +1,9 @@
 #include "addfooddialog.h"
 #include "ui_addfooddialog.h"
 
+#include <QCalendarWidget>
+#include <QPoint>
+#include <QToolButton>
 #include <QApplication>
 #include <QDate>
 #include <QDateEdit>
@@ -8,6 +11,7 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QPainter>
+
 #include <QPixmap>
 
 namespace {
@@ -31,15 +35,35 @@ QIcon createCalendarIcon(const QColor &color)
     return QIcon(pixmap);
 }
 
-// Opens the built-in calendar popup of a QDateEdit when its calendar button is clicked.
-void openDatePopup(QDateEdit *dateEdit)
+void openDatePopup(QDateEdit *dateEdit, QToolButton *calendarButton)
 {
-    if (!dateEdit) {
+    if (!dateEdit || !calendarButton) {
         return;
     }
-    dateEdit->setFocus();
-    QKeyEvent keyPress(QEvent::KeyPress, Qt::Key_Down, Qt::AltModifier);
-    QApplication::sendEvent(dateEdit, &keyPress);
+
+    QCalendarWidget *calendar = new QCalendarWidget(dateEdit);
+
+    calendar->setWindowFlags(Qt::Popup);
+    calendar->setAttribute(Qt::WA_DeleteOnClose);
+    calendar->setSelectedDate(dateEdit->date());
+
+    QObject::connect(
+        calendar,
+        &QCalendarWidget::clicked,
+        dateEdit,
+        [dateEdit, calendar](const QDate &date) {
+            dateEdit->setDate(date);
+            calendar->close();
+        }
+        );
+
+    calendar->move(
+        calendarButton->mapToGlobal(
+            QPoint(0, calendarButton->height())
+            )
+        );
+
+    calendar->show();
 }
 
 } // namespace
@@ -49,6 +73,12 @@ AddFoodDialog::AddFoodDialog(QWidget *parent)
     , ui(new Ui::AddFoodDialog)
 {
     ui->setupUi(this);
+    // biar kalo teken enter ga langsung ke close
+    ui->btnAddFood->setAutoDefault(false);
+    ui->btnAddFood->setDefault(false);
+
+    ui->btnCancel->setAutoDefault(false);
+    ui->btnCancel->setDefault(false);
 
     // Mengisi pilihan kategori
     ui->comboCategory->addItems({
@@ -76,21 +106,26 @@ AddFoodDialog::AddFoodDialog(QWidget *parent)
     ui->datePurchase->setDate(QDate::currentDate());
     ui->dateExpiration->setDate(QDate::currentDate());
 
+    // Mengaktifkan kalender popup
+    ui->datePurchase->setCalendarPopup(true);
+    ui->dateExpiration->setCalendarPopup(true);
+
+    // Menyembunyikan tombol naik/turun tanggal
+    ui->datePurchase->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    ui->dateExpiration->setButtonSymbols(QAbstractSpinBox::NoButtons);
+
     // Set calendar icons and connect calendar buttons to open each QDateEdit popup.
     const QIcon calendarIcon = createCalendarIcon(QColor(QStringLiteral("#2E8B57")));
     ui->btnPurchaseCalendar->setIcon(calendarIcon);
     ui->btnExpirationCalendar->setIcon(calendarIcon);
     connect(ui->btnPurchaseCalendar, &QToolButton::clicked, this, [this]() {
-        openDatePopup(ui->datePurchase);
+        openDatePopup(ui->datePurchase, ui->btnPurchaseCalendar);
     });
     connect(ui->btnExpirationCalendar, &QToolButton::clicked, this, [this]() {
-        openDatePopup(ui->dateExpiration);
+        openDatePopup(ui->dateExpiration, ui->btnExpirationCalendar);
     });
 
-    // Tombol Close dan Cancel
-    connect(ui->btnClose, &QPushButton::clicked,
-            this, &QDialog::reject);
-
+    // Tombol Cancel
     connect(ui->btnCancel, &QPushButton::clicked,
             this, &QDialog::reject);
 

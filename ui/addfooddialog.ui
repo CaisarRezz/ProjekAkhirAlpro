@@ -16,7 +16,7 @@
   <property name="styleSheet">
    <string notr="true">QDialog {
     background-color: #FFFFFF;
-    font-family: "Segoe UI", "Inter", sans-serif;
+    font-family: &quot;Segoe UI&quot;, &quot;Inter&quot;, sans-serif;
 }
 
 QLabel {
@@ -240,28 +240,6 @@ QPushButton#btnAddFood:pressed {
         </property>
        </spacer>
       </item>
-      <item alignment="Qt::AlignmentFlag::AlignTop">
-       <widget class="QPushButton" name="btnClose">
-        <property name="minimumSize">
-         <size>
-          <width>28</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="maximumSize">
-         <size>
-          <width>28</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="cursor">
-         <cursorShape>PointingHandCursor</cursorShape>
-        </property>
-        <property name="text">
-         <string>✕</string>
-        </property>
-       </widget>
-      </item>
      </layout>
     </widget>
    </item>
@@ -351,23 +329,22 @@ QPushButton#btnAddFood:pressed {
           </item>
           <item>
            <widget class="QDoubleSpinBox" name="spinQuantity">
- <property name="buttonSymbols">
-  <enum>QAbstractSpinBox::ButtonSymbols::NoButtons</enum>
- </property>
- <property name="minimum">
-  <double>0.01</double>
- </property>
- <property name="maximum">
-  <double>9999.00</double>
- </property>
- <property name="decimals">
-  <number>2</number>
- </property>
- <property name="value">
-  <double>1.00</double>
- </property>
-</widget>
-
+            <property name="buttonSymbols">
+             <enum>QAbstractSpinBox::ButtonSymbols::NoButtons</enum>
+            </property>
+            <property name="decimals">
+             <number>2</number>
+            </property>
+            <property name="minimum">
+             <double>0.010000000000000</double>
+            </property>
+            <property name="maximum">
+             <double>9999.000000000000000</double>
+            </property>
+            <property name="value">
+             <double>1.000000000000000</double>
+            </property>
+           </widget>
           </item>
          </layout>
         </item>
@@ -418,6 +395,9 @@ QPushButton#btnAddFood:pressed {
             </property>
             <item>
              <widget class="QDateEdit" name="datePurchase">
+              <property name="buttonSymbols">
+               <enum>QAbstractSpinBox::ButtonSymbols::NoButtons</enum>
+              </property>
               <property name="displayFormat">
                <string>MMM dd, yyyy</string>
               </property>
@@ -465,6 +445,9 @@ QPushButton#btnAddFood:pressed {
             </property>
             <item>
              <widget class="QDateEdit" name="dateExpiration">
+              <property name="buttonSymbols">
+               <enum>QAbstractSpinBox::ButtonSymbols::NoButtons</enum>
+              </property>
               <property name="displayFormat">
                <string>MMM dd, yyyy</string>
               </property>
