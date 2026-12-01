@@ -80,6 +80,50 @@ QComboBox::drop-down, QDateEdit::drop-down {
     width: 28px;
 }
 
+/* Ensure QComboBox dropdown popup items are always visible with dark text on white background */
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #111827;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    padding: 4px;
+    selection-background-color: #E8F5EE;
+    selection-color: #2E8B57;
+    outline: 0px;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 28px;
+    padding: 4px 10px;
+    color: #111827;
+    background-color: #FFFFFF;
+}
+
+QComboBox QAbstractItemView::item:selected,
+QComboBox QAbstractItemView::item:hover {
+    background-color: #E8F5EE;
+    color: #2E8B57;
+}
+
+QToolButton#btnPurchaseCalendar,
+QToolButton#btnExpirationCalendar {
+    background-color: #F3F5F4;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    padding: 6px;
+}
+
+QToolButton#btnPurchaseCalendar:hover,
+QToolButton#btnExpirationCalendar:hover {
+    background-color: #E8F5EE;
+    border: 1px solid #2E8B57;
+}
+
+QCalendarWidget QWidget {
+    background-color: #FFFFFF;
+    color: #111827;
+}
+
 QFrame#infoBanner {
     background-color: #F3F5F4;
     border-radius: 8px;
@@ -368,14 +412,37 @@ QPushButton#btnAddFood:pressed {
            </widget>
           </item>
           <item>
-           <widget class="QDateEdit" name="datePurchase">
-            <property name="displayFormat">
-             <string>MMM dd, yyyy</string>
+           <layout class="QHBoxLayout" name="purchaseDateInputLayout">
+            <property name="spacing">
+             <number>6</number>
             </property>
-            <property name="calendarPopup">
-             <bool>true</bool>
-            </property>
-           </widget>
+            <item>
+             <widget class="QDateEdit" name="datePurchase">
+              <property name="displayFormat">
+               <string>MMM dd, yyyy</string>
+              </property>
+              <property name="calendarPopup">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="btnPurchaseCalendar">
+              <property name="minimumSize">
+               <size>
+                <width>38</width>
+                <height>38</height>
+               </size>
+              </property>
+              <property name="cursor">
+               <cursorShape>PointingHandCursor</cursorShape>
+              </property>
+              <property name="toolTip">
+               <string>Open calendar</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
           </item>
          </layout>
         </item>
@@ -392,14 +459,37 @@ QPushButton#btnAddFood:pressed {
            </widget>
           </item>
           <item>
-           <widget class="QDateEdit" name="dateExpiration">
-            <property name="displayFormat">
-             <string>MMM dd, yyyy</string>
+           <layout class="QHBoxLayout" name="expirationDateInputLayout">
+            <property name="spacing">
+             <number>6</number>
             </property>
-            <property name="calendarPopup">
-             <bool>true</bool>
-            </property>
-           </widget>
+            <item>
+             <widget class="QDateEdit" name="dateExpiration">
+              <property name="displayFormat">
+               <string>MMM dd, yyyy</string>
+              </property>
+              <property name="calendarPopup">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="btnExpirationCalendar">
+              <property name="minimumSize">
+               <size>
+                <width>38</width>
+                <height>38</height>
+               </size>
+              </property>
+              <property name="cursor">
+               <cursorShape>PointingHandCursor</cursorShape>
+              </property>
+              <property name="toolTip">
+               <string>Open calendar</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
           </item>
          </layout>
         </item>

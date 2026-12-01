@@ -35,6 +35,8 @@ qt_add_executable(ProjekAkhirAlpro
     ui/DashboardPage.cpp
     ui/DashboardPage.ui
 
+    ui/ExpirationPage.h
+    ui/ExpirationPage.cpp
     ui/ExpirationPage.ui
 
     ui/InventoryPage.h

@@ -1,9 +1,48 @@
-
 #include "addfooddialog.h"
 #include "ui_addfooddialog.h"
 
-#include <QMessageBox>
+#include <QApplication>
 #include <QDate>
+#include <QDateEdit>
+#include <QIcon>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
+
+namespace {
+
+// Draws a minimalist calendar icon for the date picker buttons.
+QIcon createCalendarIcon(const QColor &color)
+{
+    QPixmap pixmap(18, 18);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+
+    painter.drawRoundedRect(QRectF(2.5, 4.0, 13.0, 11.5), 2.0, 2.0);
+    painter.drawLine(QPointF(2.5, 7.8), QPointF(15.5, 7.8));
+    painter.drawLine(QPointF(6.0, 2.2), QPointF(6.0, 4.8));
+    painter.drawLine(QPointF(12.0, 2.2), QPointF(12.0, 4.8));
+
+    return QIcon(pixmap);
+}
+
+// Opens the built-in calendar popup of a QDateEdit when its calendar button is clicked.
+void openDatePopup(QDateEdit *dateEdit)
+{
+    if (!dateEdit) {
+        return;
+    }
+    dateEdit->setFocus();
+    QKeyEvent keyPress(QEvent::KeyPress, Qt::Key_Down, Qt::AltModifier);
+    QApplication::sendEvent(dateEdit, &keyPress);
+}
+
+} // namespace
 
 AddFoodDialog::AddFoodDialog(QWidget *parent)
     : QDialog(parent)
@@ -13,28 +52,40 @@ AddFoodDialog::AddFoodDialog(QWidget *parent)
 
     // Mengisi pilihan kategori
     ui->comboCategory->addItems({
-        "Vegetables",
-        "Fruits",
-        "Dairy",
-        "Meat & Seafood",
-        "Grains",
-        "Others"
+        QStringLiteral("Vegetables"),
+        QStringLiteral("Fruits"),
+        QStringLiteral("Dairy"),
+        QStringLiteral("Meat & Seafood"),
+        QStringLiteral("Grains"),
+        QStringLiteral("Others")
     });
 
     // Mengisi pilihan satuan
     ui->comboUnit->addItems({
-        "bag",
-        "cups",
-        "pieces",
-        "kg",
-        "grams",
-        "bottles",
-        "packs"
+        QStringLiteral("bag"),
+        QStringLiteral("cups"),
+        QStringLiteral("pieces"),
+        QStringLiteral("kg"),
+        QStringLiteral("grams"),
+        QStringLiteral("Liter"),
+        QStringLiteral("bottles"),
+        QStringLiteral("packs")
     });
 
     // Mengatur tanggal awal
     ui->datePurchase->setDate(QDate::currentDate());
     ui->dateExpiration->setDate(QDate::currentDate());
+
+    // Set calendar icons and connect calendar buttons to open each QDateEdit popup.
+    const QIcon calendarIcon = createCalendarIcon(QColor(QStringLiteral("#2E8B57")));
+    ui->btnPurchaseCalendar->setIcon(calendarIcon);
+    ui->btnExpirationCalendar->setIcon(calendarIcon);
+    connect(ui->btnPurchaseCalendar, &QToolButton::clicked, this, [this]() {
+        openDatePopup(ui->datePurchase);
+    });
+    connect(ui->btnExpirationCalendar, &QToolButton::clicked, this, [this]() {
+        openDatePopup(ui->dateExpiration);
+    });
 
     // Tombol Close dan Cancel
     connect(ui->btnClose, &QPushButton::clicked,
@@ -56,36 +107,44 @@ AddFoodDialog::~AddFoodDialog()
 // Validasi ketika tombol Add Food ditekan
 void AddFoodDialog::onAddFoodClicked()
 {
-    QString foodName = ui->inputFoodName->text().trimmed();
+    const QString foodName = ui->inputFoodName->text().trimmed();
 
     if (foodName.isEmpty()) {
         QMessageBox::warning(
             this,
-            "Input Required",
-            "Please enter the food name."
-            );
-
+            QStringLiteral("Input Required"),
+            QStringLiteral("Please enter the food name.")
+        );
         ui->inputFoodName->setFocus();
         return;
     }
 
-    if (ui->comboCategory->currentIndex() < 0 ||
-        ui->comboUnit->currentIndex() < 0) {
+    if (ui->comboCategory->currentIndex() < 0 || ui->comboUnit->currentIndex() < 0) {
         QMessageBox::warning(
             this,
-            "Input Required",
-            "Please select a category and unit."
-            );
+            QStringLiteral("Input Required"),
+            QStringLiteral("Please select a category and unit.")
+        );
         return;
     }
 
-    if (ui->dateExpiration->date() <
-        ui->datePurchase->date()) {
+    if (ui->spinQuantity->value() <= 0.0) {
         QMessageBox::warning(
             this,
-            "Invalid Date",
-            "Expiration date cannot be earlier than purchase date."
-            );
+            QStringLiteral("Invalid Quantity"),
+            QStringLiteral("Quantity must be greater than zero.")
+        );
+        ui->spinQuantity->setFocus();
+        return;
+    }
+
+    if (ui->dateExpiration->date() < ui->datePurchase->date()) {
+        QMessageBox::warning(
+            this,
+            QStringLiteral("Invalid Date"),
+            QStringLiteral("Expiration date cannot be earlier than purchase date.")
+        );
+        ui->dateExpiration->setFocus();
         return;
     }
 
@@ -129,17 +188,35 @@ void AddFoodDialog::setFoodData(
     const QString &category,
     double quantity,
     const QString &unit,
-    const QDate &expirationDate
-    )
+    const QDate &expirationDate,
+    const QDate &purchaseDate)
 {
     ui->inputFoodName->setText(name);
-    ui->comboCategory->setCurrentText(category);
+
+    const QString cleanCategory = category.trimmed();
+    if (!cleanCategory.isEmpty() && ui->comboCategory->findText(cleanCategory) < 0) {
+        ui->comboCategory->addItem(cleanCategory);
+    }
+    ui->comboCategory->setCurrentText(cleanCategory);
+
     ui->spinQuantity->setValue(quantity);
-    ui->comboUnit->setCurrentText(unit);
-    ui->dateExpiration->setDate(expirationDate);
+
+    const QString cleanUnit = unit.trimmed();
+    if (!cleanUnit.isEmpty() && ui->comboUnit->findText(cleanUnit) < 0) {
+        ui->comboUnit->addItem(cleanUnit);
+    }
+    ui->comboUnit->setCurrentText(cleanUnit);
+
+    if (purchaseDate.isValid()) {
+        ui->datePurchase->setDate(purchaseDate);
+    }
+    if (expirationDate.isValid()) {
+        ui->dateExpiration->setDate(expirationDate);
+    }
 
     // Mengubah judul dan tombol untuk mode Edit
-    ui->lblDialogTitle->setText("Edit Food");
-    ui->lblDialogSubtitle->setText("Update your food inventory details.");
-    ui->btnAddFood->setText("Save Changes");
+    setWindowTitle(QStringLiteral("Edit Food"));
+    ui->lblDialogTitle->setText(QStringLiteral("Edit Food"));
+    ui->lblDialogSubtitle->setText(QStringLiteral("Update your food inventory details."));
+    ui->btnAddFood->setText(QStringLiteral("Save Changes"));
 }

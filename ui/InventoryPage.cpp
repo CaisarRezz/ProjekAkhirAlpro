@@ -1,38 +1,17 @@
-
 #include "InventoryPage.h"
 #include "ui_InventoryPage.h"
 #include "addfooddialog.h"
+#include "inventorymanager.h"
 
+#include <QAbstractItemView>
 #include <QDate>
+#include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QHBoxLayout>
 #include <QTableWidgetItem>
-#include <QLineEdit>
-#include <QPersistentModelIndex>
-#include <QAbstractItemView>
 #include <QWidget>
-#include <QBrush>
-#include <QColor>
-
-// Membuat kolom tanggal bisa diurutkan berdasarkan tanggal sebenarnya.
-class DateTableWidgetItem : public QTableWidgetItem
-{
-public:
-    using QTableWidgetItem::QTableWidgetItem;
-
-    bool operator<(const QTableWidgetItem &other) const override
-    {
-        QDate thisDate = QDate::fromString(text(), "MMM dd, yyyy");
-        QDate otherDate = QDate::fromString(other.text(), "MMM dd, yyyy");
-
-        if (thisDate.isValid() && otherDate.isValid())
-            return thisDate < otherDate;
-
-        return QTableWidgetItem::operator<(other);
-    }
-};
 
 InventoryPage::InventoryPage(QWidget *parent)
     : QWidget(parent)
@@ -47,17 +26,38 @@ InventoryPage::~InventoryPage()
     delete ui;
 }
 
+void InventoryPage::setInventoryManager(InventoryManager *manager)
+{
+    if (m_inventoryManager == manager) {
+        refreshInventory();
+        return;
+    }
+
+    if (m_inventoryManager) {
+        disconnect(m_inventoryManager, &InventoryManager::inventoryChanged,
+                   this, &InventoryPage::refreshInventory);
+    }
+
+    m_inventoryManager = manager;
+
+    if (m_inventoryManager) {
+        connect(m_inventoryManager, &InventoryManager::inventoryChanged,
+                this, &InventoryPage::refreshInventory);
+    }
+
+    refreshInventory();
+}
+
 void InventoryPage::setupInventory()
 {
-    // Pengaturan tabel.
     ui->tableInventory->setColumnCount(6);
     ui->tableInventory->setHorizontalHeaderLabels({
-        "Food Name",
-        "Category",
-        "Quantity",
-        "Unit",
-        "Expiration Date",
-        "Actions"
+        QStringLiteral("Food Name"),
+        QStringLiteral("Category"),
+        QStringLiteral("Quantity"),
+        QStringLiteral("Unit"),
+        QStringLiteral("Expiration Date"),
+        QStringLiteral("Actions")
     });
 
     ui->tableInventory->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -74,8 +74,9 @@ void InventoryPage::setupInventory()
     ui->tableInventory->setShowGrid(false);
     ui->tableInventory->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->tableInventory->setSelectionMode(QAbstractItemView::SingleSelection);
+    ui->tableInventory->setFocusPolicy(Qt::NoFocus);
 
-    ui->tableInventory->setStyleSheet(
+    ui->tableInventory->setStyleSheet(QStringLiteral(
         "QTableWidget {"
         " background: white;"
         " border: none;"
@@ -97,117 +98,72 @@ void InventoryPage::setupInventory()
         " background-color: #dcfce7;"
         " color: #166534;"
         "}"
-        );
+    ));
 
-    // Data contoh yang sebelumnya berada di MainWindow.
-    addInventoryRow("Spinach bFresh", "Vegetables", 1.00,
-                    "bag", QDate(2026, 11, 23));
+    connect(ui->btnAddFood, &QPushButton::clicked, this, &InventoryPage::handleAddFood);
+    connect(ui->txtSearchFood, &QLineEdit::textChanged, this, &InventoryPage::refreshInventory);
 
-    addInventoryRow("Greek yogurt", "Dairy", 2.00,
-                    "cups", QDate(2026, 11, 24));
-
-    addInventoryRow("Salmon fillet", "Meat & Seafood", 2.00,
-                    "pieces", QDate(2026, 11, 26));
-
-    updateInventorySummary();
-
-    // Tombol Add Food.
-    connect(ui->btnAddFood, &QPushButton::clicked, this, [this]() {
-        AddFoodDialog dialog(this);
-
-        if (dialog.exec() == QDialog::Accepted) {
-            addInventoryRow(
-                dialog.getFoodName(),
-                dialog.getCategory(),
-                dialog.getQuantity(),
-                dialog.getUnit(),
-                dialog.getExpirationDate()
-                );
-
-            updateInventorySummary();
-        }
-    });
-
-    // Pencarian berdasarkan nama atau kategori.
-    connect(ui->txtSearchFood, &QLineEdit::textChanged,
-            this, [this](const QString &searchText) {
-
-                int visibleCount = 0;
-                int totalCount = ui->tableInventory->rowCount();
-
-                for (int row = 0; row < totalCount; ++row) {
-                    QString foodName =
-                        ui->tableInventory->item(row, 0)->text();
-
-                    QString category =
-                        ui->tableInventory->item(row, 1)->text();
-
-                    bool matches =
-                        foodName.contains(searchText, Qt::CaseInsensitive) ||
-                        category.contains(searchText, Qt::CaseInsensitive);
-
-                    ui->tableInventory->setRowHidden(row, !matches);
-
-                    if (matches)
-                        visibleCount++;
-                }
-
-                ui->lblShowingCount->setText(
-                    QString("Showing %1 of %2 items")
-                        .arg(visibleCount)
-                        .arg(totalCount)
-                    );
-            });
+    updateInventorySummary(0, 0);
 }
 
-void InventoryPage::addInventoryRow(
-    const QString &name,
-    const QString &category,
-    double quantity,
-    const QString &unit,
-    const QDate &expirationDate)
+void InventoryPage::refreshInventory()
 {
-    ui->tableInventory->setSortingEnabled(false);
+    ui->tableInventory->clearContents();
+    ui->tableInventory->setRowCount(0);
 
-    int row = ui->tableInventory->rowCount();
+    if (!m_inventoryManager) {
+        updateInventorySummary(0, 0);
+        return;
+    }
+
+    const int totalCount = m_inventoryManager->getTotalItems();
+    const QString query = ui->txtSearchFood->text();
+    const QVector<FoodItem> items = m_inventoryManager->searchItems(query);
+
+    for (const FoodItem &item : items) {
+        appendInventoryRow(item);
+    }
+
+    updateInventorySummary(static_cast<int>(items.size()), totalCount);
+}
+
+void InventoryPage::appendInventoryRow(const FoodItem &item)
+{
+    const int row = ui->tableInventory->rowCount();
     ui->tableInventory->insertRow(row);
 
-    ui->tableInventory->setItem(row, 0, new QTableWidgetItem(name));
-    ui->tableInventory->setItem(row, 1, new QTableWidgetItem(category));
+    auto *nameItem = new QTableWidgetItem(item.name);
+    nameItem->setData(Qt::UserRole, item.id);
+    ui->tableInventory->setItem(row, 0, nameItem);
 
-    QTableWidgetItem *quantityItem =
-        new QTableWidgetItem(QString::number(quantity, 'f', 2));
+    ui->tableInventory->setItem(row, 1, new QTableWidgetItem(item.category));
 
+    auto *quantityItem = new QTableWidgetItem(QString::number(item.quantity, 'g', 6));
     quantityItem->setTextAlignment(Qt::AlignCenter);
     ui->tableInventory->setItem(row, 2, quantityItem);
 
-    ui->tableInventory->setItem(row, 3, new QTableWidgetItem(unit));
+    ui->tableInventory->setItem(row, 3, new QTableWidgetItem(item.unit));
 
-    QString formattedDate =
-        expirationDate.toString("MMM dd, yyyy");
+    const QString formattedDate = item.expirationDate.toString(QStringLiteral("MMM dd, yyyy"));
+    ui->tableInventory->setItem(row, 4, new QTableWidgetItem(formattedDate));
 
-    ui->tableInventory->setItem(
-        row, 4, new DateTableWidgetItem(formattedDate)
-        );
-
-    setupInventoryRowActions(row);
-
-    ui->tableInventory->setSortingEnabled(true);
-    ui->tableInventory->sortItems(4, Qt::AscendingOrder);
+    setupInventoryRowActions(row, item);
 }
 
-void InventoryPage::setupInventoryRowActions(int row)
+void InventoryPage::setupInventoryRowActions(int row, const FoodItem &item)
 {
-    QWidget *actionWidget = new QWidget();
-    QHBoxLayout *layout = new QHBoxLayout(actionWidget);
+    auto *actionWidget = new QWidget();
+    auto *layout = new QHBoxLayout(actionWidget);
 
     layout->setContentsMargins(4, 2, 4, 2);
     layout->setSpacing(6);
 
-    QPushButton *editButton = new QPushButton("Edit");
-    QPushButton *deleteButton = new QPushButton("Delete");
+    auto *editButton = new QPushButton(QStringLiteral("Edit"), actionWidget);
+    auto *deleteButton = new QPushButton(QStringLiteral("Delete"), actionWidget);
+    editButton->setCursor(Qt::PointingHandCursor);
+    deleteButton->setCursor(Qt::PointingHandCursor);
 
-    editButton->setStyleSheet(
+    editButton->setStyleSheet(QStringLiteral(
         "QPushButton {"
         " color: #16a34a;"
         " background: #f0fdf4;"
@@ -216,9 +172,9 @@ void InventoryPage::setupInventoryRowActions(int row)
         " padding: 5px 10px;"
         "}"
         "QPushButton:hover { background: #dcfce7; }"
-        );
+    ));
 
-    deleteButton->setStyleSheet(
+    deleteButton->setStyleSheet(QStringLiteral(
         "QPushButton {"
         " color: #dc2626;"
         " background: #fef2f2;"
@@ -227,108 +183,117 @@ void InventoryPage::setupInventoryRowActions(int row)
         " padding: 5px 10px;"
         "}"
         "QPushButton:hover { background: #fee2e2; }"
-        );
+    ));
 
     layout->addWidget(editButton);
     layout->addWidget(deleteButton);
 
     ui->tableInventory->setCellWidget(row, 5, actionWidget);
 
-    QPersistentModelIndex persistentIndex(
-        ui->tableInventory->model()->index(row, 0)
-        );
+    connect(editButton, &QPushButton::clicked, this, [this, item]() {
+        handleEditFood(item);
+    });
 
-    // Tombol Edit.
-    connect(editButton, &QPushButton::clicked, this,
-            [this, persistentIndex]() {
-
-                if (!persistentIndex.isValid())
-                    return;
-
-                int currentRow = persistentIndex.row();
-
-                QString name =
-                    ui->tableInventory->item(currentRow, 0)->text();
-
-                QString category =
-                    ui->tableInventory->item(currentRow, 1)->text();
-
-                double quantity =
-                    ui->tableInventory->item(currentRow, 2)->text().toDouble();
-
-                QString unit =
-                    ui->tableInventory->item(currentRow, 3)->text();
-
-                QDate expirationDate =
-                    QDate::fromString(
-                        ui->tableInventory->item(currentRow, 4)->text(),
-                        "MMM dd, yyyy"
-                        );
-
-                AddFoodDialog dialog(this);
-
-                dialog.setFoodData(
-                    name, category, quantity, unit, expirationDate
-                    );
-
-                if (dialog.exec() == QDialog::Accepted) {
-                    ui->tableInventory->setSortingEnabled(false);
-
-                    ui->tableInventory->item(currentRow, 0)
-                        ->setText(dialog.getFoodName());
-
-                    ui->tableInventory->item(currentRow, 1)
-                        ->setText(dialog.getCategory());
-
-                    ui->tableInventory->item(currentRow, 2)
-                        ->setText(QString::number(dialog.getQuantity(), 'f', 2));
-
-                    ui->tableInventory->item(currentRow, 3)
-                        ->setText(dialog.getUnit());
-
-                    ui->tableInventory->item(currentRow, 4)
-                        ->setText(dialog.getExpirationDate().toString("MMM dd, yyyy"));
-
-                    ui->tableInventory->setSortingEnabled(true);
-                    ui->tableInventory->sortItems(4, Qt::AscendingOrder);
-
-                    updateInventorySummary();
-                }
-            });
-
-    // Tombol Delete.
-    connect(deleteButton, &QPushButton::clicked, this,
-            [this, persistentIndex]() {
-
-                if (!persistentIndex.isValid())
-                    return;
-
-                int currentRow = persistentIndex.row();
-
-                auto reply = QMessageBox::question(
-                    this,
-                    "Delete Food",
-                    "Are you sure you want to delete this food item?",
-                    QMessageBox::StandardButton::Yes |
-                        QMessageBox::StandardButton::No
-                    );
-
-                if (reply == QMessageBox::Yes) {
-                    ui->tableInventory->removeRow(currentRow);
-                    updateInventorySummary();
-                }
-            });
+    connect(deleteButton, &QPushButton::clicked, this, [this, item]() {
+        handleDeleteFood(item);
+    });
 }
 
-void InventoryPage::updateInventorySummary()
+void InventoryPage::handleAddFood()
 {
-    int totalItems = ui->tableInventory->rowCount();
+    if (!m_inventoryManager) {
+        return;
+    }
 
+    AddFoodDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    FoodItem newItem;
+    newItem.name = dialog.getFoodName();
+    newItem.category = dialog.getCategory();
+    newItem.quantity = dialog.getQuantity();
+    newItem.unit = dialog.getUnit();
+    newItem.purchaseDate = dialog.getPurchaseDate();
+    newItem.expirationDate = dialog.getExpirationDate();
+
+    const InventoryResult result = m_inventoryManager->addItem(newItem);
+    if (!result.success) {
+        QMessageBox::warning(this, QStringLiteral("Add Food Failed"), result.message);
+    }
+}
+
+void InventoryPage::handleEditFood(const FoodItem &item)
+{
+    if (!m_inventoryManager) {
+        return;
+    }
+
+    AddFoodDialog dialog(this);
+    dialog.setFoodData(item.name,
+                       item.category,
+                       item.quantity,
+                       item.unit,
+                       item.expirationDate,
+                       item.purchaseDate);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    FoodItem updatedItem = item;
+    updatedItem.name = dialog.getFoodName();
+    updatedItem.category = dialog.getCategory();
+    updatedItem.quantity = dialog.getQuantity();
+    updatedItem.unit = dialog.getUnit();
+    updatedItem.purchaseDate = dialog.getPurchaseDate();
+    updatedItem.expirationDate = dialog.getExpirationDate();
+
+    const InventoryResult result = m_inventoryManager->updateItem(updatedItem);
+    if (!result.success) {
+        QMessageBox::warning(this, QStringLiteral("Update Food Failed"), result.message);
+    }
+}
+
+void InventoryPage::handleDeleteFood(const FoodItem &item)
+{
+    if (!m_inventoryManager) {
+        return;
+    }
+
+    const QMessageBox::StandardButton reply = QMessageBox::question(
+        this,
+        QStringLiteral("Delete Food"),
+        QStringLiteral("Are you sure you want to delete \"%1\"?").arg(item.name),
+        QMessageBox::Yes | QMessageBox::No
+    );
+
+    if (reply != QMessageBox::Yes) {
+        return;
+    }
+
+    const InventoryResult result = m_inventoryManager->deleteItem(item.id);
+    if (!result.success) {
+        QMessageBox::warning(this, QStringLiteral("Delete Food Failed"), result.message);
+    }
+}
+
+void InventoryPage::updateInventorySummary(int visibleCount, int totalCount)
+{
+    const QString noun = (totalCount == 1) ? QStringLiteral("item") : QStringLiteral("items");
     ui->lblHouseholdCount->setText(
-        QString("%1 items in your household").arg(totalItems)
-        );
+        QStringLiteral("%1 %2 in your household").arg(totalCount).arg(noun)
+    );
 
-    ui->lblShowingCount->setText(
-        QString("Showing all %1 items").arg(totalItems)
+    if (ui->txtSearchFood->text().trimmed().isEmpty()) {
+        const QString visibleNoun = (visibleCount == 1) ? QStringLiteral("item") : QStringLiteral("items");
+        ui->lblShowingCount->setText(
+            QStringLiteral("Showing all %1 %2").arg(visibleCount).arg(visibleNoun)
         );
+    } else {
+        ui->lblShowingCount->setText(
+            QStringLiteral("Showing %1 of %2 items").arg(visibleCount).arg(totalCount)
+        );
+    }
 }

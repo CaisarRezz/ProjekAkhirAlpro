@@ -81,7 +81,7 @@ QString formatQuantity(double quantity, const QString &unit)
 
 QString formatExpirationLabel(const ExpirationRecord &record)
 {
-    const QString dateStr = record.expirationDate.toString(QStringLiteral("MMM d, yyyy"));
+    const QString dateStr = record.expirationDate.toString(QStringLiteral("MMM dd, yyyy"));
     const int daysLeft = record.remainingDays;
 
     if (daysLeft < 0) {

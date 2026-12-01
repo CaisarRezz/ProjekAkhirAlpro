@@ -1,11 +1,14 @@
 #include "MainWindow.h"
 #include "ui_mainwindow.h"
 #include "DashboardPage.h"
+#include "ExpirationPage.h"
 #include "InventoryPage.h"
+#include "inventorymanager.h"
 
 #include <QButtonGroup>
 #include <QDate>
 #include <QIcon>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -117,6 +120,11 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
+InventoryManager *MainWindow::inventoryManager() const
+{
+    return m_inventoryManager;
+}
+
 void MainWindow::setupSidebar()
 {
     ui->logoBadgeLabel->setPixmap(renderVectorIcon(NavIconType::Logo, Qt::white, 22));
@@ -141,17 +149,31 @@ void MainWindow::setupSidebar()
 
 void MainWindow::setupHeader()
 {
-    const QString formattedDate = QDate::currentDate().toString(QStringLiteral("dddd, MMM d, yyyy"));
+    const QString formattedDate = QDate::currentDate().toString(QStringLiteral("dddd, MMM dd, yyyy"));
     ui->currentDateLabel->setText(formattedDate);
 }
 
 void MainWindow::setupPages()
 {
+    m_inventoryManager = new InventoryManager(QString(), this);
+    const InventoryResult loadResult = m_inventoryManager->load();
+    if (!loadResult.success) {
+        QMessageBox::warning(this,
+                             QStringLiteral("FreshGuard - Storage Error"),
+                             loadResult.message);
+    }
+
     m_dashboardPage = new DashboardPage(this);
+    m_dashboardPage->setInventoryManager(m_inventoryManager);
     ui->dashboardContainerLayout->addWidget(m_dashboardPage);
 
     m_inventoryPage = new InventoryPage(this);
+    m_inventoryPage->setInventoryManager(m_inventoryManager);
     ui->inventoryPageContainerLayout->addWidget(m_inventoryPage);
+
+    m_expirationPage = new ExpirationPage(this);
+    m_expirationPage->setInventoryManager(m_inventoryManager);
+    ui->expirationPageContainerLayout->addWidget(m_expirationPage);
 
     connect(m_dashboardPage, &DashboardPage::viewInventoryRequested,
             this, [this]() {
@@ -161,6 +183,10 @@ void MainWindow::setupPages()
 
 void MainWindow::navigateToPage(int index)
 {
+    if (index < 0 || index >= ui->stackedWidget->count()) {
+        return;
+    }
+
     // Pindah ke halaman yang dipilih
     ui->stackedWidget->setCurrentIndex(index);
 

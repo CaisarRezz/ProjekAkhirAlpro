@@ -44,12 +44,20 @@ bool jsonToItem(const QJsonValue &value, FoodItem &outItem, QString *errorMessag
 
     FoodItem item;
     item.id = obj.value(QStringLiteral("id")).toInt();
-    item.name = obj.value(QStringLiteral("name")).toString();
-    item.category = obj.value(QStringLiteral("category")).toString();
+    item.name = obj.value(QStringLiteral("name")).toString().trimmed();
+    item.category = obj.value(QStringLiteral("category")).toString().trimmed();
     item.quantity = obj.value(QStringLiteral("quantity")).toDouble();
-    item.unit = obj.value(QStringLiteral("unit")).toString();
+    item.unit = obj.value(QStringLiteral("unit")).toString().trimmed();
     item.purchaseDate = QDate::fromString(obj.value(QStringLiteral("purchaseDate")).toString(), Qt::ISODate);
     item.expirationDate = QDate::fromString(obj.value(QStringLiteral("expirationDate")).toString(), Qt::ISODate);
+
+    if (item.id <= 0 || item.name.isEmpty() || item.quantity <= 0.0
+        || !item.purchaseDate.isValid() || !item.expirationDate.isValid()) {
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("Invalid item entry in JSON: corrupted or incomplete fields.");
+        }
+        return false;
+    }
 
     outItem = item;
     return true;

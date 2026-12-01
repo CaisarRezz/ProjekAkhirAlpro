@@ -369,63 +369,22 @@
  </layout>
 </widget>
          <widget class="QWidget" name="pageExpirationPlaceholder">
-          <layout class="QVBoxLayout" name="expirationPlaceholderLayout">
+          <layout class="QVBoxLayout" name="expirationPageContainerLayout">
+           <property name="spacing">
+            <number>0</number>
+           </property>
            <property name="leftMargin">
-            <number>28</number>
+            <number>0</number>
            </property>
            <property name="topMargin">
-            <number>24</number>
+            <number>0</number>
            </property>
            <property name="rightMargin">
-            <number>28</number>
+            <number>0</number>
            </property>
            <property name="bottomMargin">
-            <number>24</number>
+            <number>0</number>
            </property>
-           <item>
-            <widget class="QFrame" name="expirationPlaceholderCard">
-             <property name="frameShape">
-              <enum>QFrame::Shape::NoFrame</enum>
-             </property>
-             <layout class="QVBoxLayout" name="expirationCardLayout">
-              <property name="spacing">
-               <number>8</number>
-              </property>
-              <property name="leftMargin">
-               <number>32</number>
-              </property>
-              <property name="topMargin">
-               <number>40</number>
-              </property>
-              <property name="rightMargin">
-               <number>32</number>
-              </property>
-              <property name="bottomMargin">
-               <number>40</number>
-              </property>
-              <item>
-               <widget class="QLabel" name="expirationPlaceholderTitle">
-                <property name="text">
-                 <string>Expiration Monitor</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLabel" name="expirationPlaceholderDesc">
-                <property name="text">
-                 <string>Expiration monitoring view will be implemented here.</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </widget>
-           </item>
           </layout>
          </widget>
         </widget>
